@@ -75,6 +75,7 @@ pub struct Isolate {
     #[serde(default)]
     pub pause_on_exit: bool,
     pub pause_event: Option<Event>,
+    #[serde(default, deserialize_with = "crate::types::de_opt_ref")]
     pub root_lib: Option<LibraryRef>,
     #[serde(default)]
     pub libraries: Vec<LibraryRef>,

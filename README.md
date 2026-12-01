@@ -129,7 +129,11 @@ cargo run --example inspect      -- <vm-service-url>
 cargo run --example http_monitor -- <vm-service-url> [--bodies]
 cargo run --example hot          -- <vm-service-url> reload|restart
 cargo run --example flutter      -- <vm-service-url> [widget-tree|render-tree]
+cargo run --example smoke        -- <vm-service-url>
 ```
+
+`smoke` sweeps the typed API against a live VM and prints one line per call, so it doubles as
+an end-to-end check before a release. It exits non-zero when a call fails.
 
 ## Compatibility and limitations
 

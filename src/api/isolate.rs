@@ -55,6 +55,10 @@ impl VmService {
     }
 
     /// Microtasks queued in the isolate (`getQueuedMicrotasks`).
+    ///
+    /// Needs the VM flag `--profile-microtasks`; without it the VM answers
+    /// [`RpcErrorCode::FeatureDisabled`](crate::RpcErrorCode::FeatureDisabled) (100),
+    /// which `flutter run` and a plain `dart run` do not set.
     pub async fn get_queued_microtasks(&self, isolate_id: &str) -> Result<QueuedMicrotasks> {
         self.request(GetQueuedMicrotasks, isolate(isolate_id)).await
     }

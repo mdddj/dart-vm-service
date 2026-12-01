@@ -77,6 +77,7 @@ pub struct Script {
     pub id: String,
     pub fixed_id: Option<bool>,
     pub uri: String,
+    #[serde(default, deserialize_with = "crate::types::de_opt_ref")]
     pub library: Option<LibraryRef>,
     pub line_offset: Option<i64>,
     pub column_offset: Option<i64>,
@@ -109,6 +110,7 @@ pub struct Class {
     #[serde(default)]
     pub name: String,
     pub location: Option<SourceLocation>,
+    #[serde(default, deserialize_with = "crate::types::de_opt_ref")]
     pub library: Option<LibraryRef>,
     #[serde(default)]
     pub type_parameters: Vec<InstanceRef>,

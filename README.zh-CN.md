@@ -125,7 +125,11 @@ cargo run --example inspect      -- <vm-service-url>
 cargo run --example http_monitor -- <vm-service-url> [--bodies]
 cargo run --example hot          -- <vm-service-url> reload|restart
 cargo run --example flutter      -- <vm-service-url> [widget-tree|render-tree]
+cargo run --example smoke        -- <vm-service-url>
 ```
+
+`smoke` 会把带类型的 API 对着真实 VM 跑一遍,每个调用一行输出,发版前当端到端检查用。
+有调用失败时退出码非 0。
 
 ## 兼容性与限制
 
