@@ -6,9 +6,12 @@
 //! same WebSocket and JSON-RPC framing as [`RpcMethod`](crate::RpcMethod) RPCs.
 //! Three details differ from spec RPCs:
 //!
-//! * the payload is JSON encoded **inside the `data` string** of the response,
-//!   so it has to be decoded twice (this module does that for you);
-//! * arguments are always strings (`enabled=true`, `value=<uri>`, …);
+//! * the response is **not** an `@`-typed object: the VM hoists the map the
+//!   callback returned to the top level, so `debugPaint` answers `{"enabled":"false"}`
+//!   and `debugDumpApp` answers `{"data":"<tree text>"}` (this module unwraps
+//!   `data` for you);
+//! * arguments and values are strings (`enabled=true`, `timeDilation=2.0`,
+//!   `value=<uri>`), never JSON numbers or booleans;
 //! * a failing framework callback answers with a service-extension error rather
 //!   than a spec error code, and the message is the callback's exception.
 //!
@@ -213,19 +216,35 @@ impl VmService {
 
     /// Prints a tree and returns the text the framework produced
     /// (`ext.flutter.debugDumpApp` and friends).
+    ///
+    /// The text blocks the app while it is collected: a debug-mode widget tree of a
+    /// mid-sized app is 1–2 MB, a render tree of a deep one can exceed 5 MB.
     pub async fn dump_flutter(&self, isolate_id: &str, dump: FlutterDump) -> Result<String> {
         let data = self
             .flutter_ext(isolate_id, dump.as_str(), Vec::new())
             .await?;
-        data.get("data")
-            .and_then(Value::as_str)
-            .map(str::to_owned)
-            .ok_or_else(|| {
-                Error::Protocol(format!(
-                    "{EXT_PREFIX}{} answered without a `data` string",
-                    dump.as_str()
-                ))
-            })
+        match data {
+            Value::String(text) => Ok(text),
+            Value::Object(map) => match map.get("data") {
+                Some(Value::String(text)) => Ok(text.clone()),
+                _ => Err(Error::Protocol(format!(
+                    "{EXT_PREFIX}{} answered {:?}, expected a `data` string",
+                    dump.as_str(),
+                    map.keys().collect::<Vec<_>>()
+                ))),
+            },
+            other => Err(Error::Protocol(format!(
+                "{EXT_PREFIX}{} answered a {} instead of the dump text",
+                dump.as_str(),
+                match other {
+                    Value::Array(_) => "list",
+                    Value::Number(_) => "number",
+                    Value::Bool(_) => "boolean",
+                    Value::Null => "null",
+                    _ => "object",
+                }
+            ))),
+        }
     }
 
     /// Current animation speed factor of the isolate (`ext.flutter.timeDilation`).
@@ -284,21 +303,20 @@ impl VmService {
 }
 
 /// Unwraps a service-extension response: `Error` objects become [`Error::Vm`],
-/// and the `data` string Flutter puts the payload in is JSON-decoded.
+/// and a single-field `{"data": …}` answer is reduced to its value.
+///
+/// The VM runs the callback's returned map through JSON and hands it back at the
+/// top level of the result, so there is no `@`-typed envelope to strip.
 fn decode_extension_result(value: Value) -> Result<Value> {
     if value.get("type").and_then(Value::as_str) == Some("Error") {
         let err = serde_json::from_value(value)?;
         return Err(Error::Vm(Box::new(err)));
     }
-    let Some(data) = value.get("data") else {
-        return Ok(value);
-    };
-    Ok(match data {
-        // Flutter: payload is `json.encode`d into this string.
-        Value::String(raw) => {
-            serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.clone()))
+    Ok(match value {
+        Value::Object(mut map) if map.len() == 1 && map.contains_key("data") => {
+            map.remove("data").expect("just checked the key exists")
         }
-        other => other.clone(),
+        other => other,
     })
 }
 
@@ -345,27 +363,31 @@ mod tests {
     }
 
     #[test]
-    fn decodes_the_string_payload_flutter_sends() {
-        let raw = json!({
-            "type": "_extensionType",
-            "method": "ext.flutter.debugPaint",
-            "data": "{\"enabled\":\"true\"}"
-        });
-        let data = decode_extension_result(raw).unwrap();
-        assert!(as_flag(data.get("enabled")));
+    fn decodes_what_a_real_vm_sends() {
+        // Verified against Flutter 3.4x / macOS: no `@`-typed envelope, no
+        // double-encoded JSON — the callback's map arrives at the top level.
+        let toggle = json!({ "enabled": "true" });
+        assert!(as_flag(
+            decode_extension_result(toggle).unwrap().get("enabled")
+        ));
+
+        let dump = json!({ "data": "_ReusableRenderView#9b829\n │ debug mode enabled" });
+        assert_eq!(
+            decode_extension_result(dump).unwrap(),
+            Value::String("_ReusableRenderView#9b829\n │ debug mode enabled".into())
+        );
+
+        let dilation = json!({ "timeDilation": "1.0" });
+        assert_eq!(
+            as_f64(&decode_extension_result(dilation).unwrap(), "timeDilation").unwrap(),
+            1.0
+        );
     }
 
     #[test]
-    fn keeps_plain_string_payloads_and_object_payloads() {
-        let plain = json!({ "type": "_extensionType", "data": "not json" });
-        assert_eq!(
-            decode_extension_result(plain).unwrap(),
-            Value::String("not json".into())
-        );
-        let object = json!({ "type": "_extensionType", "data": { "enabled": "false" } });
-        assert!(!as_flag(
-            decode_extension_result(object).unwrap().get("enabled")
-        ));
+    fn keeps_multi_field_answers_intact() {
+        let value = json!({ "enabled": "true", "data": "keep" });
+        assert_eq!(decode_extension_result(value.clone()).unwrap(), value);
     }
 
     #[test]
