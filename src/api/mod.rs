@@ -9,6 +9,7 @@
 //! * fixed value sets are enums, RPCs with many optional parameters take an options struct.
 
 mod debug;
+mod flutter;
 mod hot;
 mod io;
 mod isolate;
@@ -17,6 +18,7 @@ mod profiler;
 mod streams;
 mod vm;
 
+pub use flutter::{EXT_PREFIX, FlutterDump, FlutterToggle};
 pub use hot::{
     FLUTTER_TOOLS_ALIAS, HotReloadOptions, HotReloadResult, HotReloadStrategy, HotRestartOptions,
 };

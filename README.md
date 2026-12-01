@@ -128,6 +128,7 @@ while let Some(req) = requests.next().await {
 cargo run --example inspect      -- <vm-service-url>
 cargo run --example http_monitor -- <vm-service-url> [--bodies]
 cargo run --example hot          -- <vm-service-url> reload|restart
+cargo run --example flutter      -- <vm-service-url> [widget-tree|render-tree]
 ```
 
 ## Compatibility and limitations
@@ -144,7 +145,10 @@ Tested against a Dart 3.13.7 VM (service protocol 4.21). The spec at the time of
 - Hot reload/restart through the Flutter tool was verified against Flutter 3.47 on macOS
   (`flutter run -d macos`). When a reload fails to compile, the tool answers with an empty
   internal error; the details are only printed in the tool's own console.
-- `ext.flutter.*` extensions can be called with `call_extension` but have no typed wrappers.
+- The stable `ext.flutter.*` subset has typed wrappers (`FlutterToggle`, `FlutterDump`,
+  `time_dilation`, `evict`); the framework registers ~70 more, reachable with
+  `call_flutter_extension`. Their names are not in any spec — they were read from the
+  Flutter framework sources and have no version guarantee.
 - HTTP monitoring only sees `dart:io` traffic and only after profiling is enabled; it is not
   available for Flutter Web.
 - Minimum supported Rust version: 1.85.

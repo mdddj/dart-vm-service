@@ -124,6 +124,7 @@ while let Some(req) = requests.next().await {
 cargo run --example inspect      -- <vm-service-url>
 cargo run --example http_monitor -- <vm-service-url> [--bodies]
 cargo run --example hot          -- <vm-service-url> reload|restart
+cargo run --example flutter      -- <vm-service-url> [widget-tree|render-tree]
 ```
 
 ## 兼容性与限制
@@ -137,7 +138,9 @@ cargo run --example hot          -- <vm-service-url> reload|restart
   它们的结构是在 Dart 3.13 的 VM 上实测的,能设为可选的字段都设为了可选。
 - 通过 Flutter 工具热重载/热重启,在 macOS 上的 Flutter 3.47(`flutter run -d macos`)中验证过。
   当重载因编译失败时,工具只返回一个空消息的内部错误,详细信息只会打印在工具自己的控制台里。
-- `ext.flutter.*` 扩展可以用 `call_extension` 调用,但没有带类型的封装。
+- `ext.flutter.*` 中稳定的那部分有带类型的封装(`FlutterToggle`、`FlutterDump`、
+  `time_dilation`、`evict`);框架还注册了约 70 个,用 `call_flutter_extension` 调用。
+  这些名字不在任何规范里,是从 Flutter 框架源码读出来的,没有版本保证。
 - HTTP 监控只能看到 `dart:io` 的流量,且需要先开启记录;Flutter Web 不可用。
 - 最低支持的 Rust 版本:1.85。
 

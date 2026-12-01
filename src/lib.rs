@@ -56,8 +56,8 @@ pub mod types;
 mod url;
 
 pub use api::{
-    FLUTTER_TOOLS_ALIAS, HotReloadOptions, HotReloadResult, HotReloadStrategy, HotRestartOptions,
-    HttpWatchOptions,
+    EXT_PREFIX, FLUTTER_TOOLS_ALIAS, FlutterDump, FlutterToggle, HotReloadOptions, HotReloadResult,
+    HotReloadStrategy, HotRestartOptions, HttpWatchOptions,
 };
 pub use client::{EventStream, VmService, VmServiceBuilder};
 pub use error::{Error, Result, RpcError, RpcErrorCode};
