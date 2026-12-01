@@ -39,6 +39,23 @@ impl VmService {
             .await
     }
 
+    /// Deprecated by the protocol (`streamCpuSamplesWithUserTag`).
+    ///
+    /// The VM ignores `user_tags` and answers `Success`; it only returns an RPC
+    /// error when the argument is not a `string[]`. Kept for completeness so the
+    /// crate covers every public RPC of the spec.
+    #[deprecated(
+        note = "deprecated by the VM Service Protocol: calling it has no effect; \
+                filter CPU samples from get_cpu_samples yourself instead"
+    )]
+    pub async fn stream_cpu_samples_with_user_tag(&self, user_tags: &[&str]) -> Result<()> {
+        self.request_unit(
+            StreamCpuSamplesWithUserTag,
+            Params::new().with("userTags", user_tags),
+        )
+        .await
+    }
+
     /// Per-class allocation statistics (`getAllocationProfile`).
     pub async fn get_allocation_profile(
         &self,
